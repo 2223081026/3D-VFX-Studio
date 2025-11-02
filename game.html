@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Run Fullscreen with Pause</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    font-family: sans-serif;
+    background: rgba(0, 0, 0, 0.2); /* semi-transparent */
+    overflow: hidden;
+  }
+  .game-container {
+    position: relative;
+    width: 500px;
+    height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(to top, #87ceeb, #66e066 50%);
+    border: 4px solid #000;
+    border-radius: 10px;
+    perspective: 800px;
+
+    
+  }
+  .player {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background: orange;
+    border-radius: 10px;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    transition: left 0.2s;
+  }
+  .obstacle {
+    position: absolute;
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .coin {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #fff, inset 0 0 10px #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #000;
+    font-size: 16px;
+    transform-style: preserve-3d;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .coin.credit15 {
+    background: radial-gradient(circle at 30% 30%, #fff7a5, #ffd700 70%, #b8860b);
+  }
+  .coin.credit3 {
+    background: radial-gradient(circle at 30% 30%, #b3e5fc, #03a9f4 70%, #01579b);
+    color: #fff;
+  }
+  .coin.credit45 {
+    background: radial-gradient(circle at 30% 30%, #f48fb1, #e91e63 70%, #880e4f);
+    color: #fff;
+  }
+  .score {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 28px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 1px 1px 2px #000;
+  }
+  .coin-counter {
+    position: absolute;
+    top: 50px;
+    left: 10px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 1px 1px 2px #000;
+  }
+  .overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .overlay button {
+    font-size: 24px;
+    padding: 10px 20px;
+    margin: 10px;
+    cursor: pointer;
+    border-radius: 8px;
+    border: none;
+    background: #FFD700;
+  }
+  .pause-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 20px;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 6px;
+    border: none;
+    background: #FF5733;
+    color: #fff;
+    z-index: 10;
+  }
+
+  /* 🎓 Graduation Pop-up */
+  .graduation-popup {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: rgba(255, 255, 255, 0.95);
+    color: #222;
+    text-align: center;
+    padding: 40px 60px;
+    border-radius: 20px;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
+    font-size: 36px;
+    font-weight: bold;
+    z-index: 200;
+    animation: popUp 1s forwards ease-out;
+  }
+  @keyframes popUp {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+    60% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  }
+  .confetti {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: red;
+    animation: fall 3s linear infinite;
+  }
+  @keyframes fall {
+    from { transform: translateY(0) rotate(0deg); opacity: 1; }
+    to { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+  <div class="player" id="player">🎓</div>
+  <div class="score" id="score">Score: 0</div>
+  <div class="coin-counter" id="coinCounter">Credits: 0</div>
+
+  <!-- Start overlay -->
+  <div class="overlay" id="startOverlay">
+    <h1 style="color:white;">Student Run</h1>
+    <button id="playBtn">Play</button>
+  </div>
+
+  <!-- Game over overlay -->
+  <div class="overlay" id="gameOverOverlay" style="display:none;">
+    <h1 style="color:white;">Game Over</h1>
+    <p id="finalScore" style="color:white; font-size:24px;"></p>
+    <button id="restartBtn">Restart</button>
+  </div>
+
+  <button class="pause-btn" id="pauseBtn">Pause</button>
+  <button class="pause-btn" id="restartBtnFloating" style="top: 50px; right: 10px; background: #28a745;">Restart</button>
+</div>
+
+<script>
+const gameContainer = document.getElementById('gameContainer');
+const player = document.getElementById('player');
+const scoreEl = document.getElementById('score');
+const coinCounterEl = document.getElementById('coinCounter');
+const startOverlay = document.getElementById('startOverlay');
+const playBtn = document.getElementById('playBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const finalScore = document.getElementById('finalScore');
+const restartBtn = document.getElementById('restartBtn');
+
+let lanes = [50, 150, 250, 350, 420];
+let currentLane = 2;
+let obstacles = [];
+let coins = [];
+let score = 0;
+let totalCredits = 0;
+let gameOver = false;
+let graduated = false;
+let speed = 3;
+let speedIncrement = 0.001;
+let gamePaused = false;
+let animationFrame;
+
+let obstacleInterval = 2000;
+let coinInterval = 2500;
+
+function updatePlayer() {
+  player.style.left = lanes[currentLane] + 'px';
+}
+
+document.addEventListener('keydown', (e) => {
+  if(gameOver || graduated) return;
+  if(e.code === 'ArrowLeft' && currentLane > 0){
+    currentLane--;
+    updatePlayer();
+  }
+  if(e.code === 'ArrowRight' && currentLane < lanes.length - 1){
+    currentLane++;
+    updatePlayer();
+  }
+  if(e.code === 'Space'){
+    e.preventDefault();
+    togglePause();
+  }
+});
+
+function togglePause(){
+  if(gamePaused){
+    gamePaused = false;
+    gameLoop();
+    pauseBtn.textContent = "Pause";
+  } else {
+    gamePaused = true;
+    cancelAnimationFrame(animationFrame);
+    pauseBtn.textContent = "Play";
+  }
+}
+
+pauseBtn.addEventListener('click', togglePause);
+
+// 10 image obstacles
+const obstacleTypes = [
+  {class:'obstacle1', imgSrc:'game/sakibSIR.png', name:'Sakib Sir'},
+  {class:'obstacle2', imgSrc:'game/nurAfrozMAM.png', name:'Nur Afroz Mam'},
+  {class:'obstacle3', imgSrc:'game/amanatSIR.png', name:'Amanat Sir'},
+  {class:'obstacle4', imgSrc:'game/shawonMAM.png', name:'Shawon Mam'},
+  {class:'obstacle5', imgSrc:'game/alauddinSIR.png', name:'Alauddin Sir'},
+  {class:'obstacle6', imgSrc:'game/shaifulSIR.png', name:'Shaiful Sir'},
+  {class:'obstacle7', imgSrc:'game/dipSIR.png', name:'Dip Sir'},
+  {class:'obstacle8', imgSrc:'game/wahidSIR.png', name:'Wahid Sir'},
+  {class:'obstacle9', imgSrc:'game/shawonMAM.png', name:'Shawon Mam'},
+  {class:'obstacle10',imgSrc:'game/nurAfrozMAM.png', name:'Nur Afroz Mam'}
+];
+
+function createObstacle() {
+  if(gameOver || gamePaused || graduated) return;
+  const laneIndex = Math.floor(Math.random()*lanes.length);
+  const type = obstacleTypes[Math.floor(Math.random()*obstacleTypes.length)];
+
+  const obstacle = document.createElement('div');
+  obstacle.classList.add('obstacle', type.class);
+  obstacle.dataset.teacherName = type.name;
+
+  const img = document.createElement('img');
+  img.src = type.imgSrc;
+  img.style.width = '80px';
+  img.style.height = '80px';
+  img.style.borderRadius = '12px';
+  obstacle.appendChild(img);
+
+  obstacle.style.left = lanes[laneIndex] + 'px';
+  obstacle.style.top = '-100px';
+  gameContainer.appendChild(obstacle);
+  obstacles.push(obstacle);
+
+  obstacleInterval = Math.max(500, obstacleInterval * 0.995);
+  setTimeout(createObstacle, Math.random()*obstacleInterval + 500);
+}
+
+function getRandomCredit() {
+  const rand = Math.random() * 100;
+  if(rand < 30) return 1.5; 
+  else if(rand < 80) return 3;
+  else return 4.5;
+}
+
+function createCoin() {
+  if(gameOver || gamePaused || graduated) return;
+  const laneIndex = Math.floor(Math.random()*lanes.length);
+  const creditValue = getRandomCredit();
+
+  const coin = document.createElement('div');
+  coin.classList.add('coin');
+  if(creditValue === 1.5) {
+    coin.classList.add('credit15');
+    coin.textContent = "1.5\nCredit";
+  } else if(creditValue === 3) {
+    coin.classList.add('credit3');
+    coin.textContent = "3\nCredit";
+  } else {
+    coin.classList.add('credit45');
+    coin.textContent = "4.5\nCredit";
+  }
+  coin.dataset.credit = creditValue;
+  coin.style.left = lanes[laneIndex] + 'px';
+  coin.style.top = '-60px';
+  gameContainer.appendChild(coin);
+  coins.push(coin);
+
+  const flipSpeed = (Math.random() + 0.5).toFixed(2);
+  const dirY = Math.random() < 0.5 ? 1 : -1;
+
+  const style = document.createElement('style');
+  const uniqueKey = Date.now() + Math.floor(Math.random()*1000);
+  style.innerHTML = `
+    @keyframes flipCoin${uniqueKey} {
+      0% { transform: rotateY(0deg); }
+      50% { transform: rotateY(${180*dirY}deg); }
+      100% { transform: rotateY(${360*dirY}deg); }
+    }
+  `;
+  document.head.appendChild(style);
+  coin.style.animation = `flipCoin${uniqueKey} ${flipSpeed}s linear infinite`;
+
+  coinInterval = Math.max(500, coinInterval * 0.995);
+  setTimeout(createCoin, Math.random() * coinInterval + 500);
+}
+
+// 🎓 Graduation Celebration
+function celebrateGraduation() {
+  graduated = true;
+  cancelAnimationFrame(animationFrame);
+
+  const popup = document.createElement('div');
+  popup.className = 'graduation-popup';
+  popup.innerHTML = "🎉 Congratulations! 🎓<br>You Graduated!";
+  gameContainer.appendChild(popup);
+
+  // Confetti effect
+  for(let i=0; i<50; i++){
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti';
+    confetti.style.background = `hsl(${Math.random()*360}, 100%, 50%)`;
+    confetti.style.left = Math.random()*100 + '%';
+    confetti.style.top = '-10px';
+    confetti.style.animationDelay = (Math.random()*2)+'s';
+    confetti.style.width = Math.random()*8 + 4 + 'px';
+    confetti.style.height = confetti.style.width;
+    gameContainer.appendChild(confetti);
+    setTimeout(()=>confetti.remove(), 4000);
+  }
+}
+
+function gameLoop() {
+  if(gameOver || gamePaused || graduated) return;
+
+  obstacles.forEach((obstacle, index) => {
+    let top = parseInt(obstacle.style.top);
+    top += speed;
+    obstacle.style.top = top + 'px';
+    if(top > gameContainer.offsetHeight){
+      obstacle.remove();
+      obstacles.splice(index,1);
+    }
+
+    const playerRect = player.getBoundingClientRect();
+    const obsRect = obstacle.getBoundingClientRect();
+    if(playerRect.x < obsRect.x + obsRect.width &&
+       playerRect.x + playerRect.width > obsRect.x &&
+       playerRect.y < obsRect.y + obsRect.height &&
+       playerRect.height + playerRect.y > obsRect.y){
+      gameOver = true;
+      cancelAnimationFrame(animationFrame);
+      const teacherName = obstacle.dataset.teacherName || "Teacher";
+      gameOverOverlay.querySelector('h1').textContent = `Retake by ${teacherName}`;
+      finalScore.textContent = "Score: " + Math.floor(score) + " | Credits: " + totalCredits.toFixed(1);
+      gameOverOverlay.style.display = 'flex';
+    }
+  });
+
+  coins.forEach((coin, index) => {
+    let top = parseInt(coin.style.top);
+    top += speed;
+    coin.style.top = top + 'px';
+    if(top > gameContainer.offsetHeight){
+      coin.remove();
+      coins.splice(index,1);
+    }
+
+    const playerRect = player.getBoundingClientRect();
+    const coinRect = coin.getBoundingClientRect();
+    if(playerRect.x < coinRect.x + coinRect.width &&
+       playerRect.x + playerRect.width > coinRect.x &&
+       playerRect.y < coinRect.y + coinRect.height &&
+       playerRect.height + playerRect.y > coinRect.y){
+      const credit = parseFloat(coin.dataset.credit);
+      totalCredits += credit;
+      coinCounterEl.textContent = "Credits: " + totalCredits.toFixed(1);
+      score += credit * 10;
+      scoreEl.textContent = "Score: " + Math.floor(score);
+      coin.remove();
+      coins.splice(index,1);
+
+      if(totalCredits >= 153 && !graduated){
+        celebrateGraduation();
+      }
+    }
+  });
+
+  score += 0.05;
+  scoreEl.textContent = "Score: " + Math.floor(score);
+  speed += speedIncrement;
+
+  animationFrame = requestAnimationFrame(gameLoop);
+}
+
+playBtn.addEventListener('click', () => {
+  startOverlay.style.display = 'none';
+  gamePaused = false;
+  createObstacle();
+  createCoin();
+  gameLoop();
+});
+
+restartBtn.addEventListener('click', () => {
+  location.reload();
+});
+
+updatePlayer();
+
+const restartBtnFloating = document.getElementById('restartBtnFloating');
+restartBtnFloating.addEventListener('click', () => {
+    location.reload();
+});
+
+
+</script>
+</body>
+</html>
